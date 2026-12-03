@@ -65,7 +65,77 @@
 
 @media (prefers-reduced-motion: reduce) {
   body,
-  .btn-sheen::after {
+  .btn-sheen::after,
+  .flame-flicker,
+  .smoke-rise,
+  .cut-shimmer {
     transition-duration: 0.01ms !important;
+    animation: none !important;
   }
+}
+
+@keyframes flameFlicker {
+  0%,
+  100% {
+    transform: scale(1) rotate(-1.5deg);
+    opacity: 0.96;
+  }
+  25% {
+    transform: scale(1.04, 0.96) rotate(2deg);
+    opacity: 1;
+  }
+  50% {
+    transform: scale(0.96, 1.06) rotate(-1deg);
+    opacity: 0.92;
+  }
+  75% {
+    transform: scale(1.03, 0.98) rotate(1.5deg);
+    opacity: 0.99;
+  }
+}
+
+@keyframes smokeRise {
+  0% {
+    transform: translateY(0) translateX(0) scale(0.7);
+    opacity: 0;
+  }
+  20% {
+    opacity: 0.55;
+  }
+  65% {
+    transform: translateY(-28px) translateX(5px) scale(1.25);
+    opacity: 0.3;
+  }
+  100% {
+    transform: translateY(-54px) translateX(-4px) scale(1.6);
+    opacity: 0;
+  }
+}
+
+@keyframes cutShimmer {
+  0%,
+  100% {
+    opacity: 0.35;
+    transform: translateY(-4px);
+  }
+  50% {
+    opacity: 0.9;
+    transform: translateY(4px);
+  }
+}
+
+.flame-flicker {
+  transform-box: fill-box;
+  transform-origin: 50% 90%;
+  animation: flameFlicker 1.9s ease-in-out infinite;
+}
+
+.smoke-rise {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: smokeRise 1.9s ease-out forwards;
+}
+
+.cut-shimmer {
+  animation: cutShimmer 1.8s ease-in-out infinite;
 }

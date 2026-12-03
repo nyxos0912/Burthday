@@ -3,6 +3,7 @@ import {AnimatePresence, motion} from 'motion/react';
 import {
   ArrowLeft,
   ArrowRight,
+  Cake,
   PartyPopper,
   RotateCcw,
   Volume2,
@@ -10,6 +11,7 @@ import {
 } from 'lucide-react';
 import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {AmbientCanvas} from './components/AmbientCanvas';
+import {BirthdayCakeSurprise} from './components/BirthdayCakeSurprise';
 import {ChapterIcon} from './components/ChapterIcon';
 import {
   FINALE_PALETTE,
@@ -17,14 +19,86 @@ import {
   WELCOME_PALETTE,
   type ChapterPalette,
 } from './data/poemSteps';
+import {celebrationAudio} from './utils/celebrationAudio';
 
-type ScreenStage = 'welcome' | 'poem' | 'finale';
+type ScreenStage = 'welcome' | 'poem' | 'finale' | 'surprise';
+type SurpriseMood = 'candles' | 'blowing' | 'cut' | 'sliced' | 'message';
+
+const SURPRISE_PALETTES: Record<SurpriseMood, ChapterPalette> = {
+  candles: {
+    bgColor: '#120b04',
+    radialPrimary: 'rgba(251, 191, 36, 0.24)',
+    radialSecondary: 'rgba(245, 158, 11, 0.12)',
+    surfaceBg: 'rgba(24, 16, 8, 0.74)',
+    borderColor: 'rgba(251, 191, 36, 0.30)',
+    glowShadow: '0 20px 56px -12px rgba(245, 158, 11, 0.24)',
+    accentText: '#fde68a',
+    buttonGradient: 'linear-gradient(135deg, #fde68a 0%, #f59e0b 100%)',
+    buttonText: '#1c1003',
+    particleColor: '#fbbf24',
+    particleSecondary: '#fde68a',
+  },
+  blowing: {
+    bgColor: '#0b0806',
+    radialPrimary: 'rgba(251, 191, 36, 0.10)',
+    radialSecondary: 'rgba(148, 163, 184, 0.08)',
+    surfaceBg: 'rgba(18, 14, 10, 0.74)',
+    borderColor: 'rgba(251, 191, 36, 0.20)',
+    glowShadow: '0 20px 56px -12px rgba(0, 0, 0, 0.5)',
+    accentText: '#fcd34d',
+    buttonGradient: 'linear-gradient(135deg, #fde68a 0%, #f59e0b 100%)',
+    buttonText: '#1c1003',
+    particleColor: '#cbd5e1',
+    particleSecondary: '#fde68a',
+  },
+  cut: {
+    bgColor: '#100a08',
+    radialPrimary: 'rgba(251, 191, 36, 0.16)',
+    radialSecondary: 'rgba(251, 113, 133, 0.10)',
+    surfaceBg: 'rgba(22, 14, 12, 0.74)',
+    borderColor: 'rgba(253, 224, 71, 0.26)',
+    glowShadow: '0 20px 56px -12px rgba(245, 158, 11, 0.2)',
+    accentText: '#fde68a',
+    buttonGradient: 'linear-gradient(135deg, #fde68a 0%, #fb7185 100%)',
+    buttonText: '#1c1003',
+    particleColor: '#fde68a',
+    particleSecondary: '#fda4af',
+  },
+  sliced: {
+    bgColor: '#0d0c14',
+    radialPrimary: 'rgba(251, 191, 36, 0.20)',
+    radialSecondary: 'rgba(34, 211, 238, 0.16)',
+    surfaceBg: 'rgba(18, 16, 26, 0.74)',
+    borderColor: 'rgba(253, 224, 71, 0.30)',
+    glowShadow: '0 20px 56px -12px rgba(34, 211, 238, 0.22)',
+    accentText: '#fde68a',
+    buttonGradient: 'linear-gradient(135deg, #fde68a 0%, #22d3ee 100%)',
+    buttonText: '#04141c',
+    particleColor: '#fde68a',
+    particleSecondary: '#67e8f9',
+  },
+  message: {
+    bgColor: '#05060b',
+    radialPrimary: 'rgba(251, 191, 36, 0.08)',
+    radialSecondary: 'rgba(148, 163, 184, 0.06)',
+    surfaceBg: 'rgba(10, 12, 20, 0.78)',
+    borderColor: 'rgba(253, 230, 138, 0.18)',
+    glowShadow: '0 20px 56px -12px rgba(0, 0, 0, 0.65)',
+    accentText: '#fde68a',
+    buttonGradient: 'linear-gradient(135deg, #fde68a 0%, #f59e0b 100%)',
+    buttonText: '#05060b',
+    particleColor: '#94a3b8',
+    particleSecondary: '#fde68a',
+  },
+};
 
 export default function App() {
   const [stage, setStage] = useState<ScreenStage>('welcome');
   const [stepIndex, setStepIndex] = useState(0);
   const [typedLength, setTypedLength] = useState(0);
   const [isMusicPlaying, setIsMusicPlaying] = useState(false);
+  const [isMuted, setIsMuted] = useState(false);
+  const [surpriseMood, setSurpriseMood] = useState<SurpriseMood>('candles');
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const musicStartedRef = useRef(false);
@@ -34,30 +108,58 @@ export default function App() {
   const activePalette: ChapterPalette = useMemo(() => {
     if (stage === 'welcome') return WELCOME_PALETTE;
     if (stage === 'finale') return FINALE_PALETTE;
+    if (stage === 'surprise') return SURPRISE_PALETTES[surpriseMood];
     return currentStep.palette;
-  }, [stage, currentStep]);
+  }, [stage, currentStep, surpriseMood]);
 
   const activeParticleType = useMemo(() => {
     if (stage === 'welcome') return 'goldenWelcome';
     if (stage === 'finale') return 'celebration';
+    if (stage === 'surprise') {
+      if (surpriseMood === 'message') return 'starlight';
+      if (surpriseMood === 'sliced') return 'celebration';
+      return 'goldenWelcome';
+    }
     return currentStep.particleType;
-  }, [stage, currentStep]);
+  }, [stage, currentStep, surpriseMood]);
 
   const stageLabel = useMemo(() => {
     if (stage === 'welcome') return 'Prelude';
     if (stage === 'finale') return 'Forever & Always';
+    if (stage === 'surprise') {
+      if (surpriseMood === 'message') return '';
+      return 'Final Surprise';
+    }
     return currentStep.tag;
-  }, [stage, currentStep]);
+  }, [stage, currentStep, surpriseMood]);
 
   // Sync document background color cleanly with the active chapter palette
   useEffect(() => {
     document.body.style.backgroundColor = activePalette.bgColor;
   }, [activePalette.bgColor]);
 
+  // Pause bg.mp3 cleanly when entering the interactive cake/surprise stage
+  useEffect(() => {
+    const audio = audioRef.current;
+    if (stage === 'surprise') {
+      if (audio && !audio.paused) {
+        audio.pause();
+      }
+      celebrationAudio.setMuted(isMuted);
+    } else if (!isMuted && musicStartedRef.current && audio && audio.paused) {
+      audio
+        .play()
+        .then(() => setIsMusicPlaying(true))
+        .catch(() => {});
+    }
+  }, [stage, isMuted]);
+
   // Attempt background audio playback gracefully on load or first interaction
   const tryPlayMusic = useCallback(() => {
     const audio = audioRef.current;
-    if (!audio || musicStartedRef.current) return;
+    if (!audio || musicStartedRef.current || isMuted || stage === 'surprise') {
+      return;
+    }
     audio
       .play()
       .then(() => {
@@ -67,7 +169,7 @@ export default function App() {
       .catch(() => {
         // Browser autoplay blocked until explicit user gesture
       });
-  }, []);
+  }, [isMuted, stage]);
 
   useEffect(() => {
     tryPlayMusic();
@@ -88,8 +190,17 @@ export default function App() {
 
   const toggleMusic = useCallback(() => {
     const audio = audioRef.current;
+    const nextMuted = !isMuted;
+    setIsMuted(nextMuted);
+    celebrationAudio.setMuted(nextMuted);
+
+    if (stage === 'surprise') {
+      setIsMusicPlaying(!nextMuted);
+      return;
+    }
+
     if (!audio) return;
-    if (isMusicPlaying) {
+    if (nextMuted) {
       audio.pause();
       setIsMusicPlaying(false);
     } else {
@@ -103,7 +214,7 @@ export default function App() {
           setIsMusicPlaying(false);
         });
     }
-  }, [isMusicPlaying]);
+  }, [isMuted, stage]);
 
   // Typewriter progression for active poem line
   const fullText = stage === 'poem' ? currentStep.text : '';
@@ -232,13 +343,21 @@ export default function App() {
       />
 
       {/* Compact 3-zone header (respecting mobile sticky/top height cap) */}
-      <header className="relative z-20 mx-auto flex w-full max-w-3xl items-center justify-between gap-4 px-4 py-3 sm:px-6 sm:py-5">
+      <header
+        className={`relative z-20 mx-auto flex w-full max-w-3xl items-center justify-between gap-4 px-4 py-3 transition-opacity duration-700 sm:px-6 sm:py-5 ${
+          stage === 'surprise' && surpriseMood === 'message'
+            ? 'opacity-80'
+            : 'opacity-100'
+        }`}
+      >
         <button
           type="button"
           onClick={() => setStage('welcome')}
           className="shrink-0 whitespace-nowrap text-left font-serif text-base font-semibold tracking-tight text-slate-100 transition-opacity hover:opacity-80 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-amber-300 sm:text-lg"
         >
-          For Shanu
+          {stage === 'surprise' && surpriseMood === 'message'
+            ? 'Birthday Wish'
+            : 'For Shanu'}
         </button>
 
         <div className="flex min-w-0 items-center gap-2 text-xs font-medium tracking-wide text-slate-300/90 sm:text-sm">
@@ -256,34 +375,36 @@ export default function App() {
               ·
             </span>
           )}
-          <span
-            className={`truncate whitespace-nowrap ${
-              stage === 'poem' ? 'hidden sm:inline' : 'inline'
-            }`}
-            style={{color: activePalette.accentText}}
-          >
-            {stageLabel}
-          </span>
+          {stageLabel && (
+            <span
+              className={`truncate whitespace-nowrap ${
+                stage === 'poem' ? 'hidden sm:inline' : 'inline'
+              }`}
+              style={{color: activePalette.accentText}}
+            >
+              {stageLabel}
+            </span>
+          )}
         </div>
 
         <button
           type="button"
           onClick={toggleMusic}
-          aria-label={isMusicPlaying ? 'Mute background music' : 'Play background music'}
-          aria-pressed={isMusicPlaying}
+          aria-label={!isMuted ? 'Mute audio' : 'Unmute audio'}
+          aria-pressed={!isMuted}
           className="flex h-11 min-w-[44px] shrink-0 items-center justify-center gap-2 rounded-full border px-3 text-xs font-medium text-slate-100 backdrop-blur-md transition-all duration-200 hover:bg-white/10 active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-300"
           style={{
             backgroundColor: activePalette.surfaceBg,
             borderColor: activePalette.borderColor,
           }}
         >
-          {isMusicPlaying ? (
+          {!isMuted && (isMusicPlaying || stage === 'surprise') ? (
             <Volume2 className="h-4 w-4" style={{color: activePalette.accentText}} />
           ) : (
             <VolumeX className="h-4 w-4 text-slate-400" />
           )}
           <span className="hidden whitespace-nowrap sm:inline">
-            {isMusicPlaying ? 'Sound On' : 'Sound Off'}
+            {!isMuted ? 'Sound On' : 'Muted'}
           </span>
         </button>
       </header>
@@ -555,16 +676,30 @@ export default function App() {
                 </div>
               </div>
 
-              <div className="flex w-full flex-col gap-3 sm:w-auto sm:flex-row sm:gap-4">
+              <div className="flex w-full flex-col gap-3 sm:w-auto sm:flex-row sm:flex-wrap sm:justify-center sm:gap-3.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSurpriseMood('candles');
+                    setStage('surprise');
+                  }}
+                  className="btn-sheen group flex min-h-[48px] w-full items-center justify-center gap-2.5 rounded-full px-7 py-3 text-sm font-semibold shadow-xl transition-transform duration-200 hover:scale-[1.02] active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-200 sm:w-auto sm:text-base"
+                  style={{
+                    background:
+                      'linear-gradient(135deg, #fde68a 0%, #f59e0b 55%, #22d3ee 100%)',
+                    color: '#0b1016',
+                    boxShadow: activePalette.glowShadow,
+                  }}
+                >
+                  <Cake className="h-4 w-4" />
+                  <span className="whitespace-nowrap">One Final Surprise</span>
+                  <ArrowRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-1" />
+                </button>
+
                 <button
                   type="button"
                   onClick={fireConfetti}
-                  className="btn-sheen flex min-h-[48px] w-full items-center justify-center gap-2.5 rounded-full px-7 py-3 text-sm font-semibold shadow-xl transition-transform duration-200 hover:scale-[1.02] active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-300 sm:w-auto sm:text-base"
-                  style={{
-                    background: activePalette.buttonGradient,
-                    color: activePalette.buttonText,
-                    boxShadow: activePalette.glowShadow,
-                  }}
+                  className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-full border border-white/15 bg-white/10 px-6 py-3 text-sm font-medium text-slate-100 transition-colors hover:bg-white/15 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-300 sm:w-auto sm:text-base"
                 >
                   <PartyPopper className="h-4 w-4" />
                   <span className="whitespace-nowrap">Celebrate</span>
@@ -573,7 +708,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={handleReplay}
-                  className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-full border border-white/15 bg-white/10 px-6 py-3 text-sm font-medium text-slate-100 transition-colors hover:bg-white/15 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-200 sm:w-auto sm:text-base"
+                  className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-full border border-white/15 bg-white/5 px-6 py-3 text-sm font-medium text-slate-200 transition-colors hover:bg-white/15 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-200 sm:w-auto sm:text-base"
                 >
                   <RotateCcw className="h-4 w-4" />
                   <span className="whitespace-nowrap">Experience Again</span>
@@ -581,13 +716,31 @@ export default function App() {
               </div>
             </motion.section>
           )}
+
+          {stage === 'surprise' && (
+            <motion.section
+              key="surprise"
+              initial={{opacity: 0}}
+              animate={{opacity: 1}}
+              exit={{opacity: 0}}
+              transition={{duration: 0.7, ease: [0.16, 1, 0.3, 1]}}
+              className="flex w-full flex-col items-center justify-center"
+            >
+              <BirthdayCakeSurprise
+                onBackToKeepsake={() => setStage('finale')}
+                onBackgroundMoodChange={setSurpriseMood}
+              />
+            </motion.section>
+          )}
         </AnimatePresence>
       </main>
 
       {/* Quiet Footer */}
-      <footer className="relative z-20 px-4 py-3 text-center text-xs text-slate-400/80 sm:py-4">
-        <p>Crafted with heart by Shubh for Shanu</p>
-      </footer>
+      {!(stage === 'surprise' && surpriseMood === 'message') && (
+        <footer className="relative z-20 px-4 py-3 text-center text-xs text-slate-400/80 sm:py-4">
+          <p>Crafted with heart by Shubh for Shanu</p>
+        </footer>
+      )}
     </div>
   );
 }
