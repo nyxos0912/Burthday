@@ -1,0 +1,6 @@
+{
+  "name": "A Birthday Gift for Shanu",
+  "description": "An interactive poetic birthday greeting crafted by Shubh for Shanu, featuring adaptive atmospheric color themes, particle canvas, and synchronized music.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
